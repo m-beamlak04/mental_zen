@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/journal_entry.dart';
 import 'journal_service.dart';
+import 'journal_editor_screen.dart';
 
 class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key});
@@ -138,7 +139,10 @@ class _JournalScreenState extends State<JournalScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          // Connecting/giving functionality to add journal feature next.
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const JournalEditorScreen()),
+          );
         },
         tooltip: 'Add Journal Entry',
         child: const Icon(Icons.add),

@@ -26,6 +26,10 @@ class JournalService {
       throw ArgumentError('Title cannot exceed 100 characters.');
     }
 
+    if (body.trim().isEmpty) {
+      throw ArgumentError('Journal thoughts are required.');
+    }
+
     if (body.trim().length > 10000) {
       throw ArgumentError('Body cannot exceed 10000 characters.');
     }
