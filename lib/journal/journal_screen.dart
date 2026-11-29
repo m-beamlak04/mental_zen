@@ -103,6 +103,14 @@ class _JournalScreenState extends State<JournalScreen> {
           ],
         ),
         trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => JournalEditorScreen(entry: entry),
+            ),
+          );
+        },
       ),
     );
   }

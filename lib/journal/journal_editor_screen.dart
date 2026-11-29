@@ -94,12 +94,82 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     }
   }
 
+  Future<void> _deleteEntry() async {
+    if (!_isEditing || _isSaving) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Journal Entry?'),
+        content: const Text(
+          'This entry will be permanently deleted. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    setState(() => _isSaving = true);
+
+    try {
+      await _journalService.deleteEntry(widget.entry!.id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Journal entry deleted successfully!')),
+      );
+
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to delete your entry.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit Entry' : 'New Entry')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Entry' : 'New Entry'),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              onPressed: _isSaving ? null : _deleteEntry,
+              icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+              tooltip: 'Delete Entry',
+            ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
