@@ -47,7 +47,10 @@ class JournalStorageService {
     final contentType = _getImageContentType(image);
     final extension = contentType.split('/').last;
 
-    final imagePath = 'users/${user.uid}/journals/$entryId/image.$extension';
+    final imageId = DateTime.now().microsecondsSinceEpoch;
+
+    final imagePath =
+        'users/${user.uid}/journals/$entryId/image_$imageId.$extension';
 
     final reference = _storage.ref(imagePath);
 

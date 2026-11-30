@@ -112,17 +112,84 @@ class JournalService {
     required String id,
     required String title,
     required String body,
+    File? image,
+    bool removeImage = false,
+    void Function(double)? onProgress,
   }) async {
     _validateEntry(title, body);
 
-    await _journalCollection().doc(id).update({
-      'title': title.trim(),
-      'body': body.trim(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    if (image != null && removeImage) {
+      throw ArgumentError(
+        'Cannot attach and remove an image at the same time.',
+      );
+    }
+
+    final document = _journalCollection().doc(id);
+    final snapshot = await document.get();
+    final data = snapshot.data();
+
+    if (!snapshot.exists || data == null) {
+      throw StateError('Journal entry does not exist.');
+    }
+
+    final oldImagePath = data['imagePath'] as String?;
+
+    String? newImagePath;
+    String? finalImagePath = oldImagePath;
+
+    try {
+      if (image != null) {
+        newImagePath = await _storageService.uploadImage(
+          entryId: id,
+          image: image,
+          onProgress: onProgress,
+        );
+
+        finalImagePath = newImagePath;
+      } else if (removeImage) {
+        finalImagePath = null;
+      }
+
+      await document.update({
+        'title': title.trim(),
+        'body': body.trim(),
+        'imagePath': finalImagePath,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      if (newImagePath != null) {
+        try {
+          await _storageService.deleteImage(newImagePath);
+        } catch (_) {
+          debugPrint('Failed to clean up replacement image.');
+        }
+      }
+
+      rethrow;
+    }
+
+    if (oldImagePath != null && oldImagePath != finalImagePath) {
+      try {
+        await _storageService.deleteImage(oldImagePath);
+      } catch (_) {
+        debugPrint('Failed to clean up previous journal image.');
+      }
+    }
   }
 
   Future<void> deleteEntry(String id) async {
-    await _journalCollection().doc(id).delete();
+    final document = _journalCollection().doc(id);
+    final snapshot = await document.get();
+    final imagePath = snapshot.data()?['imagePath'] as String?;
+
+    await document.delete();
+
+    if (imagePath != null) {
+      try {
+        await _storageService.deleteImage(imagePath);
+      } catch (_) {
+        debugPrint('Failed to delete associated journal image.');
+      }
+    }
   }
 }

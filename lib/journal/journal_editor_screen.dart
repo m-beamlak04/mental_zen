@@ -29,6 +29,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   Future<Uint8List?>? _savedImageFuture;
   File? _selectedImage;
   double? _uploadProgress;
+  bool _removeSavedImage = false;
 
   bool _isPickingImage = false;
 
@@ -82,6 +83,15 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
           id: widget.entry!.id,
           title: title,
           body: body,
+          image: _selectedImage,
+          removeImage: _removeSavedImage,
+          onProgress: (progress) {
+            if (!mounted) return;
+
+            setState(() {
+              _uploadProgress = progress;
+            });
+          },
         );
       } else {
         await _journalService.createEntry(
@@ -217,6 +227,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
       setState(() {
         _selectedImage = image;
+        _removeSavedImage = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -238,11 +249,16 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
     setState(() {
       _selectedImage = null;
+      _removeSavedImage = widget.entry?.imagePath != null;
     });
   }
 
   Widget _buildImageAttachment() {
     final theme = Theme.of(context);
+
+    final hasSavedImage = _savedImageFuture != null && !_removeSavedImage;
+
+    final hasImage = _selectedImage != null || hasSavedImage;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -250,7 +266,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
         Text('Image Attachment (Optional)', style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
 
-        if (_selectedImage != null) ...[
+        if (_selectedImage != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.file(
@@ -258,30 +274,12 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
               height: 200,
               width: double.infinity,
               fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return const Text('Unable to display the selected image.');
+              },
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              TextButton.icon(
-                onPressed: _isSaving || _isPickingImage ? null : _pickImage,
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('Replace'),
-              ),
-              TextButton.icon(
-                onPressed: _isSaving || _isPickingImage
-                    ? null
-                    : _removeSelectedImage,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Remove'),
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.error,
-                ),
-              ),
-            ],
-          ),
-        ] else if (_savedImageFuture != null)
+          )
+        else if (hasSavedImage)
           FutureBuilder<Uint8List?>(
             future: _savedImageFuture,
             builder: (context, snapshot) {
@@ -306,8 +304,31 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                 ),
               );
             },
-          )
-        else
+          ),
+
+        if (hasImage) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: _isSaving || _isPickingImage ? null : _pickImage,
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Replace'),
+              ),
+              TextButton.icon(
+                onPressed: _isSaving || _isPickingImage
+                    ? null
+                    : _removeSelectedImage,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Remove'),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ),
+        ] else
           OutlinedButton.icon(
             onPressed: _isSaving || _isPickingImage ? null : _pickImage,
             icon: const Icon(Icons.add_photo_alternate_outlined),

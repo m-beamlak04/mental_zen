@@ -101,7 +101,7 @@ service cloud.firestore {
                 data.imagePath is string
                 && data.imagePath.matches(
                   '^users/' + uid + '/journals/' + entryId
-                  + '/image[.](jpeg|png|webp)$'
+                  + '/image(_[0-9]+)?[.](jpeg|png|webp)$'
                 )
               )
             )
