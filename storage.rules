@@ -10,11 +10,30 @@ service firebase.storage {
 
     match /users/{uid}/journals/{entryId}/{fileName} {
 
+      function validImage() {
+        return request.resource.size > 0
+          && request.resource.size <= 5 * 1024 * 1024
+          && (
+            (
+              fileName.matches('^image(_[0-9]+)?[.]jpeg$')
+              && request.resource.contentType == 'image/jpeg'
+            )
+            || (
+              fileName.matches('^image(_[0-9]+)?[.]png$')
+              && request.resource.contentType == 'image/png'
+            )
+            || (
+              fileName.matches('^image(_[0-9]+)?[.]webp$')
+              && request.resource.contentType == 'image/webp'
+            )
+          );
+      }
+
       allow read, delete: if isOwner(uid);
 
-      allow create, update: if isOwner(uid)
-        && request.resource.size <= 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow create: if isOwner(uid) && validImage();
+
+      allow update: if false;
     }
   }
 }
