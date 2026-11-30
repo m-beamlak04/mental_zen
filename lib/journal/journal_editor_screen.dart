@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../models/journal_entry.dart';
 import 'journal_service.dart';
 
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+
 class JournalEditorScreen extends StatefulWidget {
   final JournalEntry? entry;
 
@@ -15,6 +19,11 @@ class JournalEditorScreen extends StatefulWidget {
 class _JournalEditorScreenState extends State<JournalEditorScreen> {
   final JournalService _journalService = JournalService();
   final _formKey = GlobalKey<FormState>();
+  final ImagePicker _imagePicker = ImagePicker();
+
+  File? _selectedImage;
+
+  bool _isPickingImage = false;
 
   final TextEditingController _titleController = TextEditingController();
 
@@ -154,6 +163,113 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     }
   }
 
+  Future<void> _pickImage() async {
+    if (_isSaving || _isPickingImage) return;
+
+    setState(() => _isPickingImage = true);
+
+    try {
+      final pickedImage = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+      );
+
+      if (!mounted || pickedImage == null) return;
+
+      final image = File(pickedImage.path);
+      final imageSize = await image.length();
+
+      if (!mounted) return;
+
+      if (imageSize > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Image must be 5 MB or smaller.')),
+        );
+        return;
+      }
+
+      setState(() {
+        _selectedImage = image;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to select image. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingImage = false);
+      }
+    }
+  }
+
+  void _removeSelectedImage() {
+    if (_isSaving || _isPickingImage) return;
+
+    setState(() {
+      _selectedImage = null;
+    });
+  }
+
+  Widget _buildImageAttachment() {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Image Attachment (Optional)', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 12),
+
+        if (_selectedImage != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(
+              _selectedImage!,
+              height: 200,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton.icon(
+                onPressed: _isSaving || _isPickingImage ? null : _pickImage,
+                icon: const Icon(Icons.image_outlined),
+                label: const Text('Replace'),
+              ),
+              TextButton.icon(
+                onPressed: _isSaving || _isPickingImage
+                    ? null
+                    : _removeSelectedImage,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Remove'),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ),
+        ] else
+          OutlinedButton.icon(
+            onPressed: _isSaving || _isPickingImage ? null : _pickImage,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: const Text('Attach Image'),
+          ),
+
+        const SizedBox(height: 8),
+        Text(
+          'JPEG, PNG or WebP. Maximum size: 5 MB.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -244,7 +360,8 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-
+                _buildImageAttachment(),
+                const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: _isSaving ? null : _saveEntry,
                   child: _isSaving
