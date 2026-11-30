@@ -7,6 +7,10 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 
+import 'dart:typed_data';
+
+import 'journal_storage_service.dart';
+
 class JournalEditorScreen extends StatefulWidget {
   final JournalEntry? entry;
 
@@ -18,10 +22,13 @@ class JournalEditorScreen extends StatefulWidget {
 
 class _JournalEditorScreenState extends State<JournalEditorScreen> {
   final JournalService _journalService = JournalService();
+  final JournalStorageService _storageService = JournalStorageService();
   final _formKey = GlobalKey<FormState>();
   final ImagePicker _imagePicker = ImagePicker();
 
+  Future<Uint8List?>? _savedImageFuture;
   File? _selectedImage;
+  double? _uploadProgress;
 
   bool _isPickingImage = false;
 
@@ -40,6 +47,12 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     if (_isEditing) {
       _titleController.text = widget.entry!.title;
       _bodyController.text = widget.entry!.body;
+
+      final imagePath = widget.entry!.imagePath;
+
+      if (imagePath != null) {
+        _savedImageFuture = _storageService.downloadImage(imagePath);
+      }
     }
   }
 
@@ -51,16 +64,17 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   }
 
   Future<void> _saveEntry() async {
-    if (_isSaving) return;
+    if (_isSaving || _isPickingImage) return;
 
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _uploadProgress = null;
+    });
 
     try {
       if (_isEditing) {
@@ -70,7 +84,18 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
           body: body,
         );
       } else {
-        await _journalService.createEntry(title: title, body: body);
+        await _journalService.createEntry(
+          title: title,
+          body: body,
+          image: _selectedImage,
+          onProgress: (progress) {
+            if (!mounted) return;
+
+            setState(() {
+              _uploadProgress = progress;
+            });
+          },
+        );
       }
 
       if (!mounted) return;
@@ -98,7 +123,10 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() => _isSaving = false);
+        setState(() {
+          _isSaving = false;
+          _uploadProgress = null;
+        });
       }
     }
   }
@@ -233,7 +261,6 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
             ),
           ),
           const SizedBox(height: 8),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -254,7 +281,33 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
               ),
             ],
           ),
-        ] else
+        ] else if (_savedImageFuture != null)
+          FutureBuilder<Uint8List?>(
+            future: _savedImageFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (snapshot.hasError || snapshot.data == null) {
+                return const Text('Unable to load the saved image.');
+              }
+
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  snapshot.data!,
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Text('Unable to display the saved image.');
+                  },
+                ),
+              );
+            },
+          )
+        else
           OutlinedButton.icon(
             onPressed: _isSaving || _isPickingImage ? null : _pickImage,
             icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -362,8 +415,23 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                 const SizedBox(height: 24),
                 _buildImageAttachment(),
                 const SizedBox(height: 24),
+                if (_isSaving && _uploadProgress != null) ...[
+                  LinearProgressIndicator(
+                    value: _uploadProgress,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _uploadProgress! >= 1.0
+                        ? 'Saving journal entry...'
+                        : 'Uploading image... ${(_uploadProgress! * 100).round()}%',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 ElevatedButton(
-                  onPressed: _isSaving ? null : _saveEntry,
+                  onPressed: _isSaving || _isPickingImage ? null : _saveEntry,
                   child: _isSaving
                       ? const SizedBox(
                           width: 22,

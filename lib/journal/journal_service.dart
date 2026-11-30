@@ -3,9 +3,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/journal_entry.dart';
 
+import 'dart:io';
+
+import 'journal_storage_service.dart';
+
+import 'package:flutter/foundation.dart';
+
 class JournalService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final JournalStorageService _storageService = JournalStorageService();
 
   CollectionReference<Map<String, dynamic>> _journalCollection() {
     final user = _auth.currentUser;
@@ -38,20 +45,44 @@ class JournalService {
   Future<String> createEntry({
     required String title,
     required String body,
+    File? image,
+    void Function(double)? onProgress,
   }) async {
     _validateEntry(title, body);
 
     final document = _journalCollection().doc();
 
-    await document.set({
-      'title': title.trim(),
-      'body': body.trim(),
-      'imagePath': null,
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    String? imagePath;
 
-    return document.id;
+    try {
+      if (image != null) {
+        imagePath = await _storageService.uploadImage(
+          entryId: document.id,
+          image: image,
+          onProgress: onProgress,
+        );
+      }
+
+      await document.set({
+        'title': title.trim(),
+        'body': body.trim(),
+        'imagePath': imagePath,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      return document.id;
+    } catch (e) {
+      if (imagePath != null) {
+        try {
+          await _storageService.deleteImage(imagePath);
+        } catch (_) {
+          debugPrint('Failed to clean up uploaded journal image.');
+        }
+      }
+
+      rethrow;
+    }
   }
 
   Future<JournalEntry?> getEntry(String id) async {

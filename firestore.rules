@@ -95,7 +95,16 @@ service cloud.firestore {
             && data.body.size() > 0
             && data.body.size() <= 10000
             && data.body.matches('(?s).*\\S.*')
-            && data.imagePath == null
+            && (
+              data.imagePath == null
+              || (
+                data.imagePath is string
+                && data.imagePath.matches(
+                  '^users/' + uid + '/journals/' + entryId
+                  + '/image[.](jpeg|png|webp)$'
+                )
+              )
+            )
             && data.createdAt is timestamp
             && data.updatedAt == request.time;
         }
