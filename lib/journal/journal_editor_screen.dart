@@ -11,6 +11,13 @@ import 'dart:typed_data';
 
 import 'journal_storage_service.dart';
 
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/journal_draft.dart';
+import 'journal_draft_service.dart';
+
 class JournalEditorScreen extends StatefulWidget {
   final JournalEntry? entry;
 
@@ -36,6 +43,15 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   final TextEditingController _titleController = TextEditingController();
 
   final TextEditingController _bodyController = TextEditingController();
+  final JournalDraftService _draftService = JournalDraftService();
+
+  Timer? _autosaveTimer;
+
+  late final String _uid;
+
+  bool _isRestoringDraft = true;
+
+  Future<void> _draftOperation = Future<void>.value();
 
   bool _isSaving = false;
 
@@ -44,6 +60,8 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   @override
   void initState() {
     super.initState();
+
+    _uid = FirebaseAuth.instance.currentUser!.uid;
 
     if (_isEditing) {
       _titleController.text = widget.entry!.title;
@@ -55,19 +73,122 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
         _savedImageFuture = _storageService.downloadImage(imagePath);
       }
     }
+
+    _titleController.addListener(_scheduleAutosave);
+    _bodyController.addListener(_scheduleAutosave);
+
+    _restoreDraft();
+  }
+
+  void _scheduleAutosave() {
+    if (_isRestoringDraft || _isSaving) return;
+
+    _autosaveTimer?.cancel();
+
+    _autosaveTimer = Timer(const Duration(seconds: 1), () {
+      _saveDraft();
+    });
+  }
+
+  Future<void> _saveDraft() {
+    final draft = JournalDraft(
+      title: _titleController.text,
+      body: _bodyController.text,
+    );
+
+    final entryId = widget.entry?.id;
+
+    _draftOperation = _draftOperation.then((_) async {
+      try {
+        await _draftService.saveDraft(
+          uid: _uid,
+          entryId: entryId,
+          draft: draft,
+        );
+      } catch (_) {
+        debugPrint('Unable to autosave journal draft.');
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to autosave your journal text.'),
+            ),
+          );
+        }
+      }
+    });
+
+    return _draftOperation;
+  }
+
+  Future<void> _restoreDraft() async {
+    try {
+      final draft = await _draftService.loadDraft(
+        uid: _uid,
+        entryId: widget.entry?.id,
+      );
+
+      if (!mounted) return;
+
+      if (draft != null &&
+          (draft.title != _titleController.text ||
+              draft.body != _bodyController.text)) {
+        _titleController.text = draft.title;
+        _bodyController.text = draft.body;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unsaved journal changes recovered.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to recover unfinished journal text.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRestoringDraft = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _clearDraft() async {
+    _autosaveTimer?.cancel();
+
+    await _draftOperation;
+
+    await _draftService.clearDraft(uid: _uid, entryId: widget.entry?.id);
   }
 
   @override
   void dispose() {
+    final hasPendingAutosave = _autosaveTimer?.isActive ?? false;
+
+    _autosaveTimer?.cancel();
+
+    if (hasPendingAutosave && !_isSaving && !_isRestoringDraft) {
+      _saveDraft();
+    }
+
+    _titleController.removeListener(_scheduleAutosave);
+    _bodyController.removeListener(_scheduleAutosave);
+
     _titleController.dispose();
     _bodyController.dispose();
+
     super.dispose();
   }
 
   Future<void> _saveEntry() async {
-    if (_isSaving || _isPickingImage) return;
+    if (_isSaving || _isPickingImage || _isRestoringDraft) return;
 
     if (!_formKey.currentState!.validate()) return;
+    _autosaveTimer?.cancel();
 
     final title = _titleController.text.trim();
     final body = _bodyController.text.trim();
@@ -78,6 +199,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     });
 
     try {
+      await _saveDraft();
       if (_isEditing) {
         await _journalService.updateEntry(
           id: widget.entry!.id,
@@ -106,6 +228,18 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
             });
           },
         );
+      }
+
+      try {
+        await _clearDraft();
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Entry saved, but local draft cleanup failed.'),
+            ),
+          );
+        }
       }
 
       if (!mounted) return;
@@ -142,7 +276,9 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   }
 
   Future<void> _deleteEntry() async {
-    if (!_isEditing || _isSaving) return;
+    if (!_isEditing || _isSaving || _isPickingImage || _isRestoringDraft) {
+      return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -178,6 +314,18 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
     try {
       await _journalService.deleteEntry(widget.entry!.id);
+
+      try {
+        await _clearDraft();
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Entry deleted, but local draft cleanup failed.'),
+            ),
+          );
+        }
+      }
 
       if (!mounted) return;
 
@@ -354,7 +502,9 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
         actions: [
           if (_isEditing)
             IconButton(
-              onPressed: _isSaving ? null : _deleteEntry,
+              onPressed: _isSaving || _isPickingImage || _isRestoringDraft
+                  ? null
+                  : _deleteEntry,
               icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
               tooltip: 'Delete Entry',
             ),
@@ -388,7 +538,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
                 TextFormField(
                   controller: _titleController,
-                  enabled: !_isSaving,
+                  enabled: !_isSaving && !_isRestoringDraft,
                   maxLength: 100,
                   decoration: const InputDecoration(
                     hintText: 'Give your entry a title...',
@@ -412,7 +562,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
                 TextFormField(
                   controller: _bodyController,
-                  enabled: !_isSaving,
+                  enabled: !_isSaving && !_isRestoringDraft,
                   minLines: 8,
                   maxLines: 16,
                   maxLength: 10000,
@@ -452,7 +602,9 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   const SizedBox(height: 16),
                 ],
                 ElevatedButton(
-                  onPressed: _isSaving || _isPickingImage ? null : _saveEntry,
+                  onPressed: _isSaving || _isPickingImage || _isRestoringDraft
+                      ? null
+                      : _saveEntry,
                   child: _isSaving
                       ? const SizedBox(
                           width: 22,
