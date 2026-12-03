@@ -216,4 +216,28 @@ class JournalService {
       }
     }
   }
+
+  Future<void> deleteAllEntries() async {
+    final collection = _journalCollection();
+
+    while (true) {
+      final snapshot = await collection
+          .limit(100)
+          .get(const GetOptions(source: Source.server));
+
+      if (snapshot.docs.isEmpty) {
+        break;
+      }
+
+      for (final document in snapshot.docs) {
+        final imagePath = document.data()['imagePath'] as String?;
+
+        if (imagePath != null) {
+          await _storageService.deleteImage(imagePath);
+        }
+
+        await document.reference.delete();
+      }
+    }
+  }
 }

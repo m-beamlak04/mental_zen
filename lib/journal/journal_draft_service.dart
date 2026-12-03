@@ -38,4 +38,15 @@ class JournalDraftService {
   Future<void> clearDraft({required String uid, String? entryId}) async {
     await _storage.delete(key: _draftKey(uid, entryId));
   }
+
+  Future<void> clearAllDrafts({required String uid}) async {
+    final storedData = await _storage.readAll();
+    final prefix = 'journal_draft_${uid}_';
+
+    for (final key in storedData.keys) {
+      if (key.startsWith(prefix)) {
+        await _storage.delete(key: key);
+      }
+    }
+  }
 }

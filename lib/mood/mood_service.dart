@@ -112,4 +112,35 @@ class MoodService {
       }
     });
   }
+
+  Future<void> deleteAllMoods() async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not authenticated.');
+    }
+
+    final collection = _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('moods');
+
+    while (true) {
+      final snapshot = await collection
+          .limit(400)
+          .get(const GetOptions(source: Source.server));
+
+      if (snapshot.docs.isEmpty) {
+        break;
+      }
+
+      final batch = _firestore.batch();
+
+      for (final document in snapshot.docs) {
+        batch.delete(document.reference);
+      }
+
+      await batch.commit();
+    }
+  }
 }

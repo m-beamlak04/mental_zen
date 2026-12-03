@@ -78,6 +78,12 @@ class JournalStorageService {
   }
 
   Future<void> deleteImage(String imagePath) async {
-    await _storage.ref(imagePath).delete();
+    try {
+      await _storage.ref(imagePath).delete();
+    } on FirebaseException catch (e) {
+      if (e.code != 'object-not-found') {
+        rethrow;
+      }
+    }
   }
 }

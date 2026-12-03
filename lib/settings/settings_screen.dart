@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_service.dart';
 import '../reminders/reminders_screen.dart';
+import 'privacy_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -31,10 +32,16 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           const Divider(),
-          const ListTile(
-            leading: Icon(Icons.shield_outlined),
-            title: Text('Privacy'),
-            trailing: Icon(Icons.chevron_right),
+          ListTile(
+            leading: const Icon(Icons.shield_outlined),
+            title: const Text('Privacy'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PrivacyScreen()),
+              );
+            },
           ),
           const Divider(),
           ListTile(
