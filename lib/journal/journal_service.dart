@@ -9,6 +9,12 @@ import 'journal_storage_service.dart';
 
 import 'package:flutter/foundation.dart';
 
+class JournalConflictException implements Exception {
+  final JournalEntry latestEntry;
+
+  const JournalConflictException(this.latestEntry);
+}
+
 class JournalService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -112,6 +118,7 @@ class JournalService {
     required String id,
     required String title,
     required String body,
+    required DateTime? expectedUpdatedAt,
     File? image,
     bool removeImage = false,
     void Function(double)? onProgress,
@@ -125,17 +132,10 @@ class JournalService {
     }
 
     final document = _journalCollection().doc(id);
-    final snapshot = await document.get();
-    final data = snapshot.data();
-
-    if (!snapshot.exists || data == null) {
-      throw StateError('Journal entry does not exist.');
-    }
-
-    final oldImagePath = data['imagePath'] as String?;
 
     String? newImagePath;
-    String? finalImagePath = oldImagePath;
+    String? oldImagePath;
+    String? finalImagePath;
 
     try {
       if (image != null) {
@@ -144,17 +144,39 @@ class JournalService {
           image: image,
           onProgress: onProgress,
         );
-
-        finalImagePath = newImagePath;
-      } else if (removeImage) {
-        finalImagePath = null;
       }
 
-      await document.update({
-        'title': title.trim(),
-        'body': body.trim(),
-        'imagePath': finalImagePath,
-        'updatedAt': FieldValue.serverTimestamp(),
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(document);
+        final data = snapshot.data();
+
+        if (!snapshot.exists || data == null) {
+          throw StateError('Journal entry does not exist.');
+        }
+
+        final latestEntry = JournalEntry.fromFirestore(snapshot.id, data);
+
+        if (expectedUpdatedAt == null ||
+            !latestEntry.updatedAt.isAtSameMomentAs(expectedUpdatedAt)) {
+          throw JournalConflictException(latestEntry);
+        }
+
+        oldImagePath = latestEntry.imagePath;
+
+        if (newImagePath != null) {
+          finalImagePath = newImagePath;
+        } else if (removeImage) {
+          finalImagePath = null;
+        } else {
+          finalImagePath = oldImagePath;
+        }
+
+        transaction.update(document, {
+          'title': title.trim(),
+          'body': body.trim(),
+          'imagePath': finalImagePath,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
     } catch (e) {
       if (newImagePath != null) {
@@ -168,9 +190,11 @@ class JournalService {
       rethrow;
     }
 
-    if (oldImagePath != null && oldImagePath != finalImagePath) {
+    final previousImagePath = oldImagePath;
+
+    if (previousImagePath != null && previousImagePath != finalImagePath) {
       try {
-        await _storageService.deleteImage(oldImagePath);
+        await _storageService.deleteImage(previousImagePath);
       } catch (_) {
         debugPrint('Failed to clean up previous journal image.');
       }

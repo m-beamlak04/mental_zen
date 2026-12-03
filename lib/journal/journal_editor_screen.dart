@@ -48,6 +48,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   Timer? _autosaveTimer;
 
   late final String _uid;
+  DateTime? _originalUpdatedAt;
 
   bool _isRestoringDraft = true;
 
@@ -62,6 +63,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     super.initState();
 
     _uid = FirebaseAuth.instance.currentUser!.uid;
+    _originalUpdatedAt = widget.entry?.updatedAt;
 
     if (_isEditing) {
       _titleController.text = widget.entry!.title;
@@ -94,6 +96,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     final draft = JournalDraft(
       title: _titleController.text,
       body: _bodyController.text,
+      originalUpdatedAt: _originalUpdatedAt,
     );
 
     final entryId = widget.entry?.id;
@@ -133,6 +136,8 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
       if (draft != null &&
           (draft.title != _titleController.text ||
               draft.body != _bodyController.text)) {
+        _originalUpdatedAt = draft.originalUpdatedAt;
+
         _titleController.text = draft.title;
         _bodyController.text = draft.body;
 
@@ -184,6 +189,71 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
     super.dispose();
   }
 
+  Future<void> _resolveConflict(JournalEntry latestEntry) async {
+    final keepMyChanges = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Journal Conflict'),
+        content: const Text(
+          'This journal entry has changed since you started editing. '
+          'Would you like to load the latest saved version '
+          'or keep your unfinished text?\n\n'
+          'Unsaved image changes will be discarded.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Load Latest'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Keep My Changes'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || keepMyChanges == null) return;
+
+    _originalUpdatedAt = latestEntry.updatedAt;
+
+    setState(() {
+      _selectedImage = null;
+      _removeSavedImage = false;
+      _savedImageFuture = latestEntry.imagePath == null
+          ? null
+          : _storageService.downloadImage(latestEntry.imagePath!);
+
+      if (!keepMyChanges) {
+        _titleController.text = latestEntry.title;
+        _bodyController.text = latestEntry.body;
+      }
+    });
+
+    if (keepMyChanges) {
+      await _saveDraft();
+    } else {
+      await _clearDraft();
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          keepMyChanges
+              ? 'Your text was kept. Review and update when ready.'
+              : 'Latest journal version loaded.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveEntry() async {
     if (_isSaving || _isPickingImage || _isRestoringDraft) return;
 
@@ -205,6 +275,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
           id: widget.entry!.id,
           title: title,
           body: body,
+          expectedUpdatedAt: _originalUpdatedAt,
           image: _selectedImage,
           removeImage: _removeSavedImage,
           onProgress: (progress) {
@@ -256,6 +327,20 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
       if (ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context);
+      }
+    } on JournalConflictException catch (conflict) {
+      if (!mounted) return;
+
+      try {
+        await _resolveConflict(conflict.latestEntry);
+      } catch (_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to complete conflict recovery.'),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -397,7 +482,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
     setState(() {
       _selectedImage = null;
-      _removeSavedImage = widget.entry?.imagePath != null;
+      _removeSavedImage = _savedImageFuture != null;
     });
   }
 
