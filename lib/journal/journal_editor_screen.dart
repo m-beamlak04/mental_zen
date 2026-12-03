@@ -451,17 +451,25 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
 
       if (!mounted) return;
 
-      if (imageSize > 5 * 1024 * 1024) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Image must be 5 MB or smaller.')),
-        );
-        return;
+      if (imageSize == 0) {
+        throw ArgumentError('Image cannot be empty.');
       }
+
+      if (imageSize > 5 * 1024 * 1024) {
+        throw ArgumentError('Image must be 5 MB or smaller.');
+      }
+
+      _storageService.getImageContentType(image);
 
       setState(() {
         _selectedImage = image;
         _removeSavedImage = false;
       });
+    } on ArgumentError catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message.toString())));
     } catch (e) {
       if (!mounted) return;
 

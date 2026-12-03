@@ -239,5 +239,6 @@ class JournalService {
         await document.reference.delete();
       }
     }
+    await _storageService.deleteAllJournalImages();
   }
 }

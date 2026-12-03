@@ -9,7 +9,7 @@ class JournalStorageService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  String _getImageContentType(File image) {
+  String getImageContentType(File image) {
     final path = image.path.toLowerCase();
 
     if (path.endsWith('.jpg') || path.endsWith('.jpeg')) {
@@ -40,11 +40,15 @@ class JournalStorageService {
 
     final imageSize = await image.length();
 
+    if (imageSize == 0) {
+      throw ArgumentError('Image cannot be empty.');
+    }
+
     if (imageSize > 5 * 1024 * 1024) {
       throw ArgumentError('Image must be 5 MB or smaller.');
     }
 
-    final contentType = _getImageContentType(image);
+    final contentType = getImageContentType(image);
     final extension = contentType.split('/').last;
 
     final imageId = DateTime.now().microsecondsSinceEpoch;
@@ -84,6 +88,30 @@ class JournalStorageService {
       if (e.code != 'object-not-found') {
         rethrow;
       }
+    }
+  }
+
+  Future<void> deleteAllJournalImages() async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not authenticated.');
+    }
+
+    final reference = _storage.ref('users/${user.uid}/journals');
+
+    await _deleteFolderContents(reference);
+  }
+
+  Future<void> _deleteFolderContents(Reference reference) async {
+    final result = await reference.listAll();
+
+    for (final item in result.items) {
+      await deleteImage(item.fullPath);
+    }
+
+    for (final folder in result.prefixes) {
+      await _deleteFolderContents(folder);
     }
   }
 }

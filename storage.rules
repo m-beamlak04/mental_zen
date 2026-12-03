@@ -8,6 +8,10 @@ service firebase.storage {
         && request.auth.uid == uid;
     }
 
+    match /users/{uid}/journals/{allPaths=**} {
+      allow list: if isOwner(uid);
+    }
+
     match /users/{uid}/journals/{entryId}/{fileName} {
 
       function validImage() {
