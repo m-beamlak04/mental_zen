@@ -7,14 +7,16 @@ class MoodService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  String getTodayDate() {
-    final now = DateTime.now();
-
-    final year = now.year.toString();
-    final month = now.month.toString().padLeft(2, '0');
-    final day = now.day.toString().padLeft(2, '0');
+  String _formatDate(DateTime date) {
+    final year = date.year.toString();
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
 
     return '$year-$month-$day';
+  }
+
+  String getTodayDate() {
+    return _formatDate(DateTime.now());
   }
 
   void _validateDate(String date) {
@@ -72,6 +74,33 @@ class MoodService {
           }
 
           return Mood.fromFirestore(data);
+        });
+  }
+
+  Stream<List<Mood>> watchRecentMoods() {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not authenticated.');
+    }
+
+    final now = DateTime.now();
+
+    final startDate = DateTime(now.year, now.month, now.day - 6);
+
+    return _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('moods')
+        .where('date', isGreaterThanOrEqualTo: _formatDate(startDate))
+        .where('date', isLessThanOrEqualTo: _formatDate(now))
+        .orderBy('date')
+        .snapshots(includeMetadataChanges: true)
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+        .map((snapshot) {
+          return snapshot.docs.map((document) {
+            return Mood.fromFirestore(document.data());
+          }).toList();
         });
   }
 
