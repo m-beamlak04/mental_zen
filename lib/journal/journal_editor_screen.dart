@@ -17,6 +17,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/journal_draft.dart';
 import 'journal_draft_service.dart';
+import '../reflection/reflection_prompt_card.dart';
 
 class JournalEditorScreen extends StatefulWidget {
   final JournalEntry? entry;
@@ -624,7 +625,12 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                   'This is your private space to express yourself.',
                   style: theme.textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
+
+                if (!_isEditing) ...[
+                  const ReflectionPromptCard(),
+                  const SizedBox(height: 24),
+                ],
 
                 Text('Title', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
