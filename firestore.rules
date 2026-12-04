@@ -138,6 +138,16 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow write: if false;
       }
+
+      match /savedResources/{resourceId} {
+        allow read, delete: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasAll(['savedAt'])
+          && request.resource.data.keys().hasOnly(['savedAt'])
+          && request.resource.data.savedAt == request.time
+          && exists(/databases/$(database)/documents/wellnessResources/$(resourceId));
+      }
     }
 
     match /wellnessResources/{resourceId} {
