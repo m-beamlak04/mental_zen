@@ -121,17 +121,32 @@ service cloud.firestore {
       }
 
       match /reminders/{reminderId} {
+
+        function validReminder() {
+          let data = request.resource.data;
+
+          return data.keys().hasAll([
+              'type', 'hour', 'minute', 'enabled', 'updatedAt'
+            ])
+            && data.keys().hasOnly([
+              'type', 'hour', 'minute', 'enabled', 'updatedAt'
+            ])
+            && data.type in ['mood', 'journal']
+            && data.type == reminderId
+            && data.hour is int
+            && data.hour >= 0
+            && data.hour <= 23
+            && data.minute is int
+            && data.minute >= 0
+            && data.minute <= 59
+            && data.enabled is bool
+            && data.updatedAt == request.time;
+        }
+
         allow read, delete: if isOwner(uid);
 
         allow create, update: if isOwner(uid)
-          && request.resource.data.type is string
-          && request.resource.data.hour is int
-          && request.resource.data.hour >= 0
-          && request.resource.data.hour <= 23
-          && request.resource.data.minute is int
-          && request.resource.data.minute >= 0
-          && request.resource.data.minute <= 59
-          && request.resource.data.enabled is bool;
+          && validReminder();
       }
 
       match /moodSummaries/{periodId} {
