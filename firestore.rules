@@ -149,6 +149,64 @@ service cloud.firestore {
           && validReminder();
       }
 
+      match /preferences/{preferenceId} {
+
+        function validNotificationPreferences() {
+          let data = request.resource.data;
+
+          return preferenceId == 'notifications'
+            && data.keys().hasAll([
+              'enabled',
+              'quietHoursEnabled',
+              'quietStartHour',
+              'quietStartMinute',
+              'quietEndHour',
+              'quietEndMinute',
+              'dailyLimit',
+              'updatedAt'
+            ])
+            && data.keys().hasOnly([
+              'enabled',
+              'quietHoursEnabled',
+              'quietStartHour',
+              'quietStartMinute',
+              'quietEndHour',
+              'quietEndMinute',
+              'dailyLimit',
+              'updatedAt'
+            ])
+            && data.enabled is bool
+            && data.quietHoursEnabled is bool
+            && data.quietStartHour is int
+            && data.quietStartHour >= 0
+            && data.quietStartHour <= 23
+            && data.quietStartMinute is int
+            && data.quietStartMinute >= 0
+            && data.quietStartMinute <= 59
+            && data.quietEndHour is int
+            && data.quietEndHour >= 0
+            && data.quietEndHour <= 23
+            && data.quietEndMinute is int
+            && data.quietEndMinute >= 0
+            && data.quietEndMinute <= 59
+            && data.dailyLimit is int
+            && data.dailyLimit >= 1
+            && data.dailyLimit <= 2
+            && (
+              !data.quietHoursEnabled
+              || data.quietStartHour != data.quietEndHour
+              || data.quietStartMinute != data.quietEndMinute
+            )
+            && data.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid)
+          && preferenceId == 'notifications';
+
+        allow create, update: if isOwner(uid)
+          && validNotificationPreferences();
+      }
+
       match /moodSummaries/{periodId} {
         allow read: if isOwner(uid);
         allow write: if false;

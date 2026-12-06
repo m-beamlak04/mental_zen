@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/reminder.dart';
+import '../models/notification_preferences.dart';
 
 class ReminderService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -16,6 +17,71 @@ class ReminderService {
     }
 
     return _firestore.collection('users').doc(user.uid).collection('reminders');
+  }
+
+  DocumentReference<Map<String, dynamic>> _preferencesDocument() {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not authenticated.');
+    }
+
+    return _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('preferences')
+        .doc('notifications');
+  }
+
+  Stream<NotificationPreferences> watchNotificationPreferences() {
+    return _preferencesDocument()
+        .snapshots(includeMetadataChanges: true)
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+        .map((snapshot) {
+          final data = snapshot.data();
+
+          if (!snapshot.exists || data == null) {
+            return const NotificationPreferences();
+          }
+
+          return NotificationPreferences.fromFirestore(data);
+        });
+  }
+
+  Future<void> saveNotificationPreferences(
+    NotificationPreferences preferences,
+  ) async {
+    if (preferences.quietStartHour < 0 ||
+        preferences.quietStartHour > 23 ||
+        preferences.quietEndHour < 0 ||
+        preferences.quietEndHour > 23) {
+      throw ArgumentError('Invalid quiet hours.');
+    }
+
+    if (preferences.quietStartMinute < 0 ||
+        preferences.quietStartMinute > 59 ||
+        preferences.quietEndMinute < 0 ||
+        preferences.quietEndMinute > 59) {
+      throw ArgumentError('Invalid quiet hours minutes.');
+    }
+
+    if (preferences.dailyLimit < 1 || preferences.dailyLimit > 2) {
+      throw ArgumentError('Daily reminder limit must be 1 or 2.');
+    }
+
+    final startMinutes =
+        preferences.quietStartHour * 60 + preferences.quietStartMinute;
+
+    final endMinutes =
+        preferences.quietEndHour * 60 + preferences.quietEndMinute;
+
+    if (preferences.quietHoursEnabled && startMinutes == endMinutes) {
+      throw ArgumentError(
+        'Quiet hours must have different start and end times.',
+      );
+    }
+
+    await _preferencesDocument().set(preferences.toFirestore());
   }
 
   Stream<List<Reminder>> watchReminders() {

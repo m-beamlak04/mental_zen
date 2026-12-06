@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/reminder.dart';
 import 'reminder_service.dart';
+import 'notification_preferences_card.dart';
 
 class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
@@ -230,6 +231,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
                 description: 'Take time to reflect on your day.',
                 icon: Icons.menu_book_outlined,
               ),
+              const SizedBox(height: 24),
+              const NotificationPreferencesCard(),
               const SizedBox(height: 24),
               const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
