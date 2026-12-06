@@ -47,7 +47,10 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    if (NotificationService.isSigningOut) return;
+    if (NotificationService.isSigningOut ||
+        NotificationService.isUpdatingPreferences) {
+      throw StateError('A notification operation is in progress.');
+    }
 
     NotificationService.isSigningOut = true;
 
@@ -56,6 +59,7 @@ class AuthService {
 
       if (_auth.currentUser != null) {
         await notificationService.invalidateDeviceToken();
+
         await notificationService.unregisterDevice();
       }
 

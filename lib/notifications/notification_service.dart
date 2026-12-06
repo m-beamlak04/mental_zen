@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 class NotificationService {
   static bool isSigningOut = false;
+  static bool isUpdatingPreferences = false;
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -81,34 +82,47 @@ class NotificationService {
   }
 
   Future<void> syncDeviceRegistration() async {
-    if (isSigningOut) return;
+    if (isSigningOut || isUpdatingPreferences) return;
 
     final user = _auth.currentUser;
 
     if (user == null) return;
 
-    final snapshot = await _firestore
-        .collection('users')
-        .doc(user.uid)
+    final token = await getDeviceToken();
+
+    if (token == null || token.isEmpty) return;
+
+    if (isSigningOut ||
+        isUpdatingPreferences ||
+        _auth.currentUser?.uid != user.uid) {
+      return;
+    }
+
+    final userDocument = _firestore.collection('users').doc(user.uid);
+
+    final preferencesDocument = userDocument
         .collection('preferences')
-        .doc('notifications')
-        .get(const GetOptions(source: Source.server));
+        .doc('notifications');
 
-    if (isSigningOut || _auth.currentUser?.uid != user.uid) {
-      return;
-    }
+    final deviceDocument = userDocument
+        .collection('notificationDevices')
+        .doc('current');
 
-    final enabled = snapshot.data()?['enabled'] == true;
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(preferencesDocument);
 
-    if (!enabled) return;
+      if (isSigningOut ||
+          isUpdatingPreferences ||
+          _auth.currentUser?.uid != user.uid ||
+          snapshot.data()?['enabled'] != true) {
+        return;
+      }
 
-    if (!await hasPermission()) return;
-
-    if (isSigningOut || _auth.currentUser?.uid != user.uid) {
-      return;
-    }
-
-    await registerDevice();
+      transaction.set(deviceDocument, {
+        'token': token,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;

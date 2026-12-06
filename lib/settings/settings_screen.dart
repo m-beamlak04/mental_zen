@@ -48,10 +48,23 @@ class SettingsScreen extends StatelessWidget {
             leading: const Icon(Icons.logout),
             title: const Text('Sign Out'),
             onTap: () async {
-              await AuthService().signOut();
+              try {
+                await AuthService().signOut();
 
-              if (context.mounted) {
-                Navigator.of(context).popUntil((route) => route.isFirst);
+                if (context.mounted) {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
+              } catch (e) {
+                if (!context.mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Could not complete sign-out. '
+                      'Check your connection and try again.',
+                    ),
+                  ),
+                );
               }
             },
           ),

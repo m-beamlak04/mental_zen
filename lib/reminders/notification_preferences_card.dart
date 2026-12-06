@@ -77,7 +77,13 @@ class _NotificationPreferencesCardState
     NotificationPreferences preferences,
     bool enabled,
   ) async {
-    if (_isSaving) return;
+    if (_isSaving ||
+        NotificationService.isSigningOut ||
+        NotificationService.isUpdatingPreferences) {
+      return;
+    }
+
+    NotificationService.isUpdatingPreferences = true;
 
     setState(() {
       _isSaving = true;
@@ -140,6 +146,8 @@ class _NotificationPreferencesCardState
         ),
       );
     } finally {
+      NotificationService.isUpdatingPreferences = false;
+
       if (mounted) {
         setState(() {
           _isSaving = false;
