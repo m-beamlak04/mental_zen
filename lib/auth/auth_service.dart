@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../notifications/notification_service.dart';
+
 class AuthService {
   static final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
@@ -45,9 +47,24 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    await _googleInitialization;
-    await _googleSignIn.signOut();
-    await _auth.signOut();
+    if (NotificationService.isSigningOut) return;
+
+    NotificationService.isSigningOut = true;
+
+    try {
+      final notificationService = NotificationService();
+
+      if (_auth.currentUser != null) {
+        await notificationService.invalidateDeviceToken();
+        await notificationService.unregisterDevice();
+      }
+
+      await _googleInitialization;
+      await _googleSignIn.signOut();
+      await _auth.signOut();
+    } finally {
+      NotificationService.isSigningOut = false;
+    }
   }
 
   Future<void> resetPassword(String email) {

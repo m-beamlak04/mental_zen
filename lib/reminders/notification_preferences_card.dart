@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/notification_preferences.dart';
 import 'reminder_service.dart';
+import '../notifications/notification_service.dart';
 
 class NotificationPreferencesCard extends StatefulWidget {
   const NotificationPreferencesCard({super.key});
@@ -14,6 +15,7 @@ class NotificationPreferencesCard extends StatefulWidget {
 class _NotificationPreferencesCardState
     extends State<NotificationPreferencesCard> {
   final ReminderService _reminderService = ReminderService();
+  final NotificationService _notificationService = NotificationService();
 
   late Stream<NotificationPreferences> _preferencesStream;
 
@@ -58,6 +60,81 @@ class _NotificationPreferencesCardState
         const SnackBar(
           content: Text(
             'Could not save notification preferences. '
+            'Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _toggleNotifications(
+    NotificationPreferences preferences,
+    bool enabled,
+  ) async {
+    if (_isSaving) return;
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      if (enabled) {
+        final granted = await _notificationService.requestPermission();
+
+        if (!mounted) return;
+
+        if (!granted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Please allow notifications in your '
+                'device settings to receive reminders.',
+              ),
+            ),
+          );
+
+          return;
+        }
+
+        final registered = await _notificationService.registerDevice();
+
+        if (!registered) {
+          throw StateError('Device registration failed.');
+        }
+
+        await _reminderService.saveNotificationPreferences(
+          preferences.copyWith(enabled: true),
+        );
+      } else {
+        await _reminderService.saveNotificationPreferences(
+          preferences.copyWith(enabled: false),
+        );
+
+        await _notificationService.unregisterDevice();
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            enabled ? 'Notifications enabled.' : 'Notifications disabled.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not finish updating notifications. '
             'Please try again.',
           ),
         ),
@@ -156,9 +233,7 @@ class _NotificationPreferencesCardState
                     onChanged: _isSaving
                         ? null
                         : (value) {
-                            _savePreferences(
-                              preferences.copyWith(enabled: value),
-                            );
+                            _toggleNotifications(preferences, value);
                           },
                   ),
                   const Divider(height: 1),

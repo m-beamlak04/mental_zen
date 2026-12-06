@@ -207,6 +207,27 @@ service cloud.firestore {
           && validNotificationPreferences();
       }
 
+      match /notificationDevices/{deviceId} {
+
+        function validDevice() {
+          let data = request.resource.data;
+
+          return deviceId == 'current'
+            && data.keys().hasAll(['token', 'updatedAt'])
+            && data.keys().hasOnly(['token', 'updatedAt'])
+            && data.token is string
+            && data.token.size() > 0
+            && data.token.size() <= 4096
+            && data.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid)
+          && deviceId == 'current';
+
+        allow create, update: if isOwner(uid)
+          && validDevice();
+      }
+
       match /moodSummaries/{periodId} {
         allow read: if isOwner(uid);
         allow write: if false;
