@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/reminder.dart';
 import '../models/notification_preferences.dart';
 
+import 'package:flutter_timezone/flutter_timezone.dart';
+
 class ReminderService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -81,7 +83,13 @@ class ReminderService {
       );
     }
 
-    await _preferencesDocument().set(preferences.toFirestore());
+    final timeZone = await FlutterTimezone.getLocalTimezone();
+
+    final updatedPreferences = preferences.copyWith(
+      timeZone: timeZone.identifier,
+    );
+
+    await _preferencesDocument().set(updatedPreferences.toFirestore());
   }
 
   Stream<List<Reminder>> watchReminders() {

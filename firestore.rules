@@ -163,6 +163,7 @@ service cloud.firestore {
               'quietEndHour',
               'quietEndMinute',
               'dailyLimit',
+              'timeZone',
               'updatedAt'
             ])
             && data.keys().hasOnly([
@@ -173,6 +174,7 @@ service cloud.firestore {
               'quietEndHour',
               'quietEndMinute',
               'dailyLimit',
+              'timeZone',
               'updatedAt'
             ])
             && data.enabled is bool
@@ -192,6 +194,9 @@ service cloud.firestore {
             && data.dailyLimit is int
             && data.dailyLimit >= 1
             && data.dailyLimit <= 2
+            && data.timeZone is string
+            && data.timeZone.size() > 0
+            && data.timeZone.size() <= 100
             && (
               !data.quietHoursEnabled
               || data.quietStartHour != data.quietEndHour
@@ -205,6 +210,13 @@ service cloud.firestore {
 
         allow create, update: if isOwner(uid)
           && validNotificationPreferences();
+      }
+
+      match /reminderSchedules/{scheduleId} {
+        allow read: if isOwner(uid)
+          && scheduleId == 'current';
+
+        allow write: if false;
       }
 
       match /notificationDevices/{deviceId} {

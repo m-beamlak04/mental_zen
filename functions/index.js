@@ -3,6 +3,7 @@ const {onDocumentWritten} = require("firebase-functions/v2/firestore");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {calculateMoodSummary} = require("./mood_summary");
+const {processReminderPreferences} = require("./reminder_preferences");
 
 initializeApp();
 
@@ -49,6 +50,44 @@ exports.updateMoodSummary = onDocumentWritten(
           ...summary,
           startDate: startKey,
           endDate: todayKey,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
+    },
+);
+
+exports.updateReminderSchedule = onDocumentWritten(
+    "users/{uid}/preferences/notifications",
+    async (event) => {
+      const uid = event.params.uid;
+
+      const userDocument = db.collection("users").doc(uid);
+
+      const preferencesDocument = userDocument
+          .collection("preferences")
+          .doc("notifications");
+
+      const scheduleDocument = userDocument
+          .collection("reminderSchedules")
+          .doc("current");
+
+      await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(preferencesDocument);
+
+        if (!snapshot.exists) {
+          transaction.delete(scheduleDocument);
+          return;
+        }
+
+        const schedule = processReminderPreferences(snapshot.data());
+
+        if (!schedule) {
+          transaction.delete(scheduleDocument);
+          return;
+        }
+
+        transaction.set(scheduleDocument, {
+          ...schedule,
           updatedAt: FieldValue.serverTimestamp(),
         });
       });

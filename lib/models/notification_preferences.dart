@@ -8,6 +8,7 @@ class NotificationPreferences {
   final int quietEndHour;
   final int quietEndMinute;
   final int dailyLimit;
+  final String? timeZone;
 
   const NotificationPreferences({
     this.enabled = false,
@@ -17,6 +18,7 @@ class NotificationPreferences {
     this.quietEndHour = 8,
     this.quietEndMinute = 0,
     this.dailyLimit = 2,
+    this.timeZone,
   });
 
   factory NotificationPreferences.fromFirestore(Map<String, dynamic> data) {
@@ -28,6 +30,7 @@ class NotificationPreferences {
       quietEndHour: data['quietEndHour'] as int,
       quietEndMinute: data['quietEndMinute'] as int,
       dailyLimit: data['dailyLimit'] as int,
+      timeZone: data['timeZone'] as String?,
     );
   }
 
@@ -40,6 +43,7 @@ class NotificationPreferences {
       'quietEndHour': quietEndHour,
       'quietEndMinute': quietEndMinute,
       'dailyLimit': dailyLimit,
+      'timeZone': timeZone,
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }
@@ -52,6 +56,7 @@ class NotificationPreferences {
     int? quietEndHour,
     int? quietEndMinute,
     int? dailyLimit,
+    String? timeZone,
   }) {
     return NotificationPreferences(
       enabled: enabled ?? this.enabled,
@@ -61,6 +66,7 @@ class NotificationPreferences {
       quietEndHour: quietEndHour ?? this.quietEndHour,
       quietEndMinute: quietEndMinute ?? this.quietEndMinute,
       dailyLimit: dailyLimit ?? this.dailyLimit,
+      timeZone: timeZone ?? this.timeZone,
     );
   }
 }
