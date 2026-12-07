@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/mood.dart';
+import '../models/mood_summary.dart';
 
 class MoodService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -101,6 +102,38 @@ class MoodService {
           return snapshot.docs.map((document) {
             return Mood.fromFirestore(document.data());
           }).toList();
+        });
+  }
+
+  Stream<MoodSummary?> watchBackendMoodSummary() {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not authenticated.');
+    }
+
+    final now = DateTime.now();
+
+    final startDate = _formatDate(DateTime(now.year, now.month, now.day - 6));
+
+    final endDate = _formatDate(now);
+
+    return _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('moodSummaries')
+        .doc('last7Days')
+        .snapshots()
+        .map((snapshot) {
+          final data = snapshot.data();
+
+          if (data == null ||
+              data['startDate'] != startDate ||
+              data['endDate'] != endDate) {
+            return null;
+          }
+
+          return MoodSummary.fromFirestore(data);
         });
   }
 

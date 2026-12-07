@@ -8,6 +8,11 @@ import '../settings/settings_screen.dart';
 import '../models/mood.dart';
 import '../mood/mood_service.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../notifications/notification_navigation.dart';
+import '../notifications/notification_service.dart';
+
 import 'dart:async';
 
 class HomeScreen extends StatefulWidget {
@@ -34,6 +39,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
 
     _initializeMoodStream();
+    NotificationNavigation.pendingReminder.addListener(
+      _handleReminderNavigation,
+    );
+
+    _handleReminderNavigation();
 
     _dateTimer = Timer.periodic(
       const Duration(minutes: 1),
@@ -45,6 +55,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _dateTimer?.cancel();
+    NotificationNavigation.pendingReminder.removeListener(
+      _handleReminderNavigation,
+    );
+
     super.dispose();
   }
 
@@ -68,6 +82,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _initializeMoodStream() {
     _currentDate = _moodService.getTodayDate();
     _todayMoodStream = _moodService.watchMood(_currentDate);
+  }
+
+  void _handleReminderNavigation() {
+    if (NotificationNavigation.pendingReminder.value == null) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || NotificationService.isSigningOut) {
+        return;
+      }
+
+      final user = FirebaseAuth.instance.currentUser;
+
+      if (user == null) return;
+
+      final type = NotificationNavigation.consume(user.uid);
+
+      if (type == 'mood') {
+        _openScreen(context, const MoodScreen());
+      } else if (type == 'journal') {
+        _openScreen(context, const JournalScreen());
+      }
+    });
+
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _openScreen(BuildContext context, Widget screen) {

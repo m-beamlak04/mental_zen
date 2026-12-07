@@ -1,5 +1,7 @@
 import 'mood.dart';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 enum MoodTrend { insufficientData, improving, declining, stable }
 
 class MoodSummary {
@@ -21,6 +23,16 @@ class MoodSummary {
 
   bool get hasSufficientData => entryCount >= 3;
 
+  factory MoodSummary.fromFirestore(Map<String, dynamic> data) {
+    return MoodSummary(
+      period: data['period'] as String,
+      averageRating: (data['averageRating'] as num?)?.toDouble(),
+      entryCount: data['entryCount'] as int,
+      updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+      trend: MoodTrend.values.byName(data['trend'] as String),
+    );
+  }
+
   factory MoodSummary.fromMoods(List<Mood> moods) {
     final validMoods = moods
         .where((mood) => mood.rating >= 1 && mood.rating <= 5)
@@ -34,7 +46,10 @@ class MoodSummary {
     MoodTrend trend = MoodTrend.insufficientData;
 
     if (entryCount > 0) {
-      final total = validMoods.fold<int>(0, (sum, mood) => sum + mood.rating);
+      final total = validMoods.fold<int>(
+        0,
+        (total, mood) => total + mood.rating,
+      );
 
       averageRating = total / entryCount;
     }
@@ -46,11 +61,11 @@ class MoodSummary {
       final laterMoods = validMoods.skip(midpoint).toList();
 
       final earlierAverage =
-          earlierMoods.fold<int>(0, (sum, mood) => sum + mood.rating) /
+          earlierMoods.fold<int>(0, (total, mood) => total + mood.rating) /
           earlierMoods.length;
 
       final laterAverage =
-          laterMoods.fold<int>(0, (sum, mood) => sum + mood.rating) /
+          laterMoods.fold<int>(0, (total, mood) => total + mood.rating) /
           laterMoods.length;
 
       final difference = laterAverage - earlierAverage;

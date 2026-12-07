@@ -126,4 +126,13 @@ class NotificationService {
   }
 
   Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
+
+  Stream<RemoteMessage> get onForegroundMessage => FirebaseMessaging.onMessage;
+
+  Stream<RemoteMessage> get onNotificationOpened =>
+      FirebaseMessaging.onMessageOpenedApp;
+
+  Future<RemoteMessage?> getInitialMessage() {
+    return _messaging.getInitialMessage();
+  }
 }

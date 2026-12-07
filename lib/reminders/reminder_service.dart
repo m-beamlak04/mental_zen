@@ -6,6 +6,8 @@ import '../models/notification_preferences.dart';
 
 import 'package:flutter_timezone/flutter_timezone.dart';
 
+import '../models/reminder_delivery.dart';
+
 class ReminderService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -90,6 +92,45 @@ class ReminderService {
     );
 
     await _preferencesDocument().set(updatedPreferences.toFirestore());
+  }
+
+  Stream<Map<String, ReminderDelivery>> watchTodayDeliveries() {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw StateError('User is not authenticated.');
+    }
+
+    final now = DateTime.now();
+
+    final date =
+        '${now.year}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+
+    return _firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('reminderDelivery')
+        .doc(date)
+        .snapshots()
+        .map((snapshot) {
+          final data = snapshot.data();
+
+          final deliveries = <String, ReminderDelivery>{};
+
+          if (data == null) return deliveries;
+
+          for (final type in ['mood', 'journal']) {
+            final delivery = data[type];
+
+            if (delivery is Map<String, dynamic>) {
+              deliveries[type] = ReminderDelivery.fromFirestore(delivery);
+            }
+          }
+
+          return deliveries;
+        });
   }
 
   Stream<List<Reminder>> watchReminders() {

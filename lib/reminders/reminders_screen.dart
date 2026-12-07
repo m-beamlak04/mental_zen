@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/reminder.dart';
 import 'reminder_service.dart';
 import 'notification_preferences_card.dart';
+import '../models/reminder_delivery.dart';
+import 'reminder_delivery_card.dart';
 
 class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
@@ -15,18 +17,22 @@ class _RemindersScreenState extends State<RemindersScreen> {
   final ReminderService _reminderService = ReminderService();
 
   late Stream<List<Reminder>> _remindersStream;
+  late Stream<Map<String, ReminderDelivery>> _deliveryStream;
 
   final Set<String> _savingReminders = {};
 
   @override
   void initState() {
     super.initState();
+
     _remindersStream = _reminderService.watchReminders();
+    _deliveryStream = _reminderService.watchTodayDeliveries();
   }
 
   void _refresh() {
     setState(() {
       _remindersStream = _reminderService.watchReminders();
+      _deliveryStream = _reminderService.watchTodayDeliveries();
     });
   }
 
@@ -233,6 +239,10 @@ class _RemindersScreenState extends State<RemindersScreen> {
               ),
               const SizedBox(height: 24),
               const NotificationPreferencesCard(),
+              const SizedBox(height: 24),
+
+              ReminderDeliveryCard(deliveryStream: _deliveryStream),
+
               const SizedBox(height: 24),
               const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

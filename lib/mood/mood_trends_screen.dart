@@ -15,19 +15,23 @@ class _MoodTrendsScreenState extends State<MoodTrendsScreen> {
   final MoodService _moodService = MoodService();
 
   late Stream<List<Mood>> _moodStream;
+  late Stream<MoodSummary?> _backendSummaryStream;
   late DateTime _today;
 
   @override
   void initState() {
     super.initState();
+
     _today = DateTime.now();
     _moodStream = _moodService.watchRecentMoods();
+    _backendSummaryStream = _moodService.watchBackendMoodSummary();
   }
 
   void _refresh() {
     setState(() {
       _today = DateTime.now();
       _moodStream = _moodService.watchRecentMoods();
+      _backendSummaryStream = _moodService.watchBackendMoodSummary();
     });
   }
 
@@ -37,6 +41,21 @@ class _MoodTrendsScreenState extends State<MoodTrendsScreen> {
     final day = date.day.toString().padLeft(2, '0');
 
     return '$year-$month-$day';
+  }
+
+  bool _isMatchingSummary(MoodSummary backend, MoodSummary local) {
+    final backendAverage = backend.averageRating;
+    final localAverage = local.averageRating;
+
+    final averagesMatch =
+        backendAverage == localAverage ||
+        (backendAverage != null &&
+            localAverage != null &&
+            (backendAverage - localAverage).abs() < 0.0001);
+
+    return backend.entryCount == local.entryCount &&
+        backend.trend == local.trend &&
+        averagesMatch;
   }
 
   String _trendLabel(MoodTrend trend) {
@@ -288,51 +307,70 @@ class _MoodTrendsScreenState extends State<MoodTrendsScreen> {
           }
 
           final moods = snapshot.data!;
-          final summary = MoodSummary.fromMoods(moods);
+          final localSummary = MoodSummary.fromMoods(moods);
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                'Your Mood Overview',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 4),
-              Text(summary.period),
-              const SizedBox(height: 16),
-              Row(
+          return StreamBuilder<MoodSummary?>(
+            stream: _backendSummaryStream,
+            builder: (context, backendSnapshot) {
+              final backendSummary = backendSnapshot.data;
+
+              final useBackend =
+                  !backendSnapshot.hasError &&
+                  backendSummary != null &&
+                  _isMatchingSummary(backendSummary, localSummary);
+
+              final summary = useBackend ? backendSummary : localSummary;
+
+              return ListView(
+                padding: const EdgeInsets.all(16),
                 children: [
-                  Expanded(
-                    child: _buildSummaryCard(
-                      'Average Mood',
-                      summary.averageRating == null
-                          ? '—'
-                          : '${summary.averageRating!.toStringAsFixed(1)}/5',
-                      Icons.mood,
-                    ),
+                  Text(
+                    'Your Mood Overview',
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  Expanded(
-                    child: _buildSummaryCard(
-                      'Days Recorded',
-                      '${summary.entryCount}/7',
-                      Icons.calendar_today,
-                    ),
+                  const SizedBox(height: 4),
+                  Text(summary.period),
+                  const SizedBox(height: 4),
+                  Text(
+                    useBackend ? 'Cloud summary' : 'Locally calculated summary',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSummaryCard(
+                          'Average Mood',
+                          summary.averageRating == null
+                              ? '—'
+                              : '${summary.averageRating!.toStringAsFixed(1)}/5',
+                          Icons.mood,
+                        ),
+                      ),
+                      Expanded(
+                        child: _buildSummaryCard(
+                          'Days Recorded',
+                          '${summary.entryCount}/7',
+                          Icons.calendar_today,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _buildMoodChart(moods),
+                  const SizedBox(height: 12),
+                  _buildTrendCard(summary),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Mood trends are provided for personal '
+                    'reflection only. They are not a medical '
+                    'or mental health diagnosis.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              _buildMoodChart(moods),
-              const SizedBox(height: 12),
-              _buildTrendCard(summary),
-              const SizedBox(height: 16),
-              const Text(
-                'Mood trends are provided for personal '
-                'reflection only. They are not a medical '
-                'or mental health diagnosis.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12),
-              ),
-            ],
+              );
+            },
           );
         },
       ),
