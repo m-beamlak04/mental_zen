@@ -219,6 +219,11 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      match /reminderDelivery/{date} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       match /notificationDevices/{deviceId} {
 
         function validDevice() {

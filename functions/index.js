@@ -1,9 +1,11 @@
 const {setGlobalOptions} = require("firebase-functions/v2");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
+const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {calculateMoodSummary} = require("./mood_summary");
 const {processReminderPreferences} = require("./reminder_preferences");
+const {processUserReminders} = require("./reminder_scheduler");
 
 initializeApp();
 
@@ -91,5 +93,41 @@ exports.updateReminderSchedule = onDocumentWritten(
           updatedAt: FieldValue.serverTimestamp(),
         });
       });
+    },
+);
+
+exports.sendScheduledReminders = onSchedule(
+    {
+      schedule: "every 1 minutes",
+      timeZone: "UTC",
+      maxInstances: 1,
+      concurrency: 1,
+    },
+    async (event) => {
+      const now = new Date(event.scheduleTime);
+
+      const schedules = await db
+          .collectionGroup("reminderSchedules")
+          .get();
+
+      for (const document of schedules.docs) {
+        if (document.id !== "current" ||
+                !document.data().enabled) {
+          continue;
+        }
+
+        const userDocument = document.ref.parent.parent;
+
+        try {
+          await processUserReminders(
+              db, userDocument, now,
+          );
+        } catch (error) {
+          console.error(
+              "Reminder processing failed:",
+              error.code || error.name,
+          );
+        }
+      }
     },
 );
