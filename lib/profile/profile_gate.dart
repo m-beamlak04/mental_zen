@@ -82,7 +82,7 @@ class _ProfileGateState extends State<ProfileGate> {
 
   Widget _statusScreen(String title, String message) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Message Board')),
+      appBar: AppBar(title: const Text('Mental Zen')),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -95,7 +95,22 @@ class _ProfileGateState extends State<ProfileGate> {
               const SizedBox(height: 20),
               ElevatedButton(onPressed: _retry, child: const Text('Retry')),
               TextButton(
-                onPressed: () => AuthService().signOut(),
+                onPressed: () async {
+                  try {
+                    await AuthService().signOut();
+                  } catch (_) {
+                    if (!mounted) return;
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not complete sign-out. '
+                          'Check your connection and try again.',
+                        ),
+                      ),
+                    );
+                  }
+                },
                 child: const Text('Sign out'),
               ),
             ],

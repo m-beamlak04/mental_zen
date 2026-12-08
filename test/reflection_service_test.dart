@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 
-import '../lib/models/mood.dart';
-import '../lib/models/reflection_prompt.dart';
-import '../lib/reflection/reflection_service.dart';
+import 'package:mental_zen/models/mood.dart';
+import 'package:mental_zen/models/reflection_prompt.dart';
+import 'package:mental_zen/reflection/reflection_service.dart';
 
 Mood createMood(String date, int rating, {String? note}) {
   final timestamp = DateTime(2026, 12, 4);
@@ -141,22 +142,22 @@ void main() {
       final baselineAccuracy = baselineCorrect / total * 100;
       final improvement = aiAccuracy - baselineAccuracy;
 
-      print('\n--- Reflection AI Evaluation ---');
-      print('Total cases: $total');
+      debugPrint('\n--- Reflection AI Evaluation ---');
+      debugPrint('Total cases: $total');
 
-      print(
+      debugPrint(
         'AI accuracy: $aiCorrect/$total '
-        '(${aiAccuracy.toStringAsFixed(2)}%)',
+            '(${aiAccuracy.toStringAsFixed(2)}%)',
       );
 
-      print(
+      debugPrint(
         'Baseline accuracy: $baselineCorrect/$total '
-        '(${baselineAccuracy.toStringAsFixed(2)}%)',
+            '(${baselineAccuracy.toStringAsFixed(2)}%)',
       );
 
-      print(
+      debugPrint(
         'Improvement: ${improvement.toStringAsFixed(2)} '
-        'percentage points',
+            'percentage points',
       );
 
       expect(aiAccuracy, greaterThan(baselineAccuracy));

@@ -14,11 +14,6 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const ListTile(
-            leading: Icon(Icons.person_outline),
-            title: Text('My Profile'),
-            trailing: Icon(Icons.chevron_right),
-          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
