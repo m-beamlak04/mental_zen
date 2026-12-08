@@ -4,6 +4,8 @@ import 'mood_service.dart';
 
 import 'dart:async';
 
+import '../analytics/analytics_service.dart';
+
 class MoodScreen extends StatefulWidget {
   const MoodScreen({super.key});
 
@@ -30,6 +32,7 @@ class _MoodScreenState extends State<MoodScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    unawaited(AnalyticsService.moodLogOpened());
 
     WidgetsBinding.instance.addObserver(this);
 
@@ -128,6 +131,8 @@ class _MoodScreenState extends State<MoodScreen> with WidgetsBindingObserver {
             ? null
             : _noteController.text.trim(),
       );
+
+      unawaited(AnalyticsService.moodLogged());
 
       if (!mounted) return;
 

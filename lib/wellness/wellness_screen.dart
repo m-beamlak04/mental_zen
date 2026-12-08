@@ -4,6 +4,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/wellness_resource.dart';
 import 'wellness_service.dart';
 
+import 'dart:async';
+
+import '../analytics/analytics_service.dart';
+
 class WellnessScreen extends StatefulWidget {
   const WellnessScreen({super.key});
 
@@ -73,7 +77,7 @@ class _WellnessScreenState extends State<WellnessScreen> {
     }
   }
 
-  Future<void> _openResource(String url) async {
+  Future<void> _openResource(String url, {bool trackAnalytics = true}) async {
     try {
       final uri = Uri.parse(url);
 
@@ -85,6 +89,10 @@ class _WellnessScreenState extends State<WellnessScreen> {
 
       if (!opened) {
         throw StateError('Unable to open resource.');
+      }
+
+      if (trackAnalytics) {
+        unawaited(AnalyticsService.wellnessResourceOpened());
       }
     } catch (_) {
       if (!mounted) return;
@@ -237,7 +245,10 @@ class _WellnessScreenState extends State<WellnessScreen> {
               style: TextStyle(fontSize: 12),
             ),
             TextButton.icon(
-              onPressed: () => _openResource('https://988lifeline.org/'),
+              onPressed: () => _openResource(
+                'https://988lifeline.org/',
+                trackAnalytics: false,
+              ),
               icon: const Icon(Icons.open_in_new, size: 18),
               label: const Text('988 Suicide & Crisis Lifeline'),
             ),

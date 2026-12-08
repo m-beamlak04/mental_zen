@@ -19,6 +19,7 @@ import '../models/journal_draft.dart';
 import 'journal_draft_service.dart';
 import '../reflection/reflection_prompt_card.dart';
 import '../config/remote_config_service.dart';
+import '../analytics/analytics_service.dart';
 
 class JournalEditorScreen extends StatefulWidget {
   final JournalEntry? entry;
@@ -63,6 +64,9 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
   @override
   void initState() {
     super.initState();
+    if (!_isEditing) {
+      unawaited(AnalyticsService.journalEditorOpened());
+    }
 
     _uid = FirebaseAuth.instance.currentUser!.uid;
     _originalUpdatedAt = widget.entry?.updatedAt;
@@ -301,6 +305,8 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
             });
           },
         );
+
+        unawaited(AnalyticsService.journalCreated());
       }
 
       try {
