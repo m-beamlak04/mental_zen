@@ -18,6 +18,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/journal_draft.dart';
 import 'journal_draft_service.dart';
 import '../reflection/reflection_prompt_card.dart';
+import '../config/remote_config_service.dart';
 
 class JournalEditorScreen extends StatefulWidget {
   final JournalEntry? entry;
@@ -627,7 +628,7 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                if (!_isEditing) ...[
+                if (!_isEditing && RemoteConfigService.reflectionAiEnabled) ...[
                   const ReflectionPromptCard(),
                   const SizedBox(height: 24),
                 ],
