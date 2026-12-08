@@ -77,6 +77,16 @@ class NotificationService {
     await document.delete();
   }
 
+  static const String wellnessTopic = 'wellness_updates';
+
+  Future<void> subscribeToWellnessUpdates() async {
+    await _messaging.subscribeToTopic(wellnessTopic);
+  }
+
+  Future<void> unsubscribeFromWellnessUpdates() async {
+    await _messaging.unsubscribeFromTopic(wellnessTopic);
+  }
+
   Future<void> invalidateDeviceToken() async {
     await _messaging.deleteToken();
   }
@@ -108,21 +118,35 @@ class NotificationService {
         .collection('notificationDevices')
         .doc('current');
 
-    await _firestore.runTransaction((transaction) async {
+    final enabled = await _firestore.runTransaction<bool>((transaction) async {
       final snapshot = await transaction.get(preferencesDocument);
 
       if (isSigningOut ||
           isUpdatingPreferences ||
           _auth.currentUser?.uid != user.uid ||
           snapshot.data()?['enabled'] != true) {
-        return;
+        return false;
       }
 
       transaction.set(deviceDocument, {
         'token': token,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      return true;
     });
+
+    if (isSigningOut ||
+        isUpdatingPreferences ||
+        _auth.currentUser?.uid != user.uid) {
+      return;
+    }
+
+    if (enabled) {
+      await subscribeToWellnessUpdates();
+    } else {
+      await unsubscribeFromWellnessUpdates();
+    }
   }
 
   Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;

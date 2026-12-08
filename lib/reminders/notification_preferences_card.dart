@@ -117,12 +117,15 @@ class _NotificationPreferencesCardState
         await _reminderService.saveNotificationPreferences(
           preferences.copyWith(enabled: true),
         );
+
+        await _notificationService.subscribeToWellnessUpdates();
       } else {
         await _reminderService.saveNotificationPreferences(
           preferences.copyWith(enabled: false),
         );
 
         await _notificationService.unregisterDevice();
+        await _notificationService.unsubscribeFromWellnessUpdates();
       }
 
       if (!mounted) return;
@@ -235,7 +238,7 @@ class _NotificationPreferencesCardState
                     secondary: const Icon(Icons.notifications_outlined),
                     title: const Text('Allow notifications'),
                     subtitle: const Text(
-                      'Enable personal reminder notifications.',
+                      'Receive personal reminders and general wellness updates.',
                     ),
                     value: preferences.enabled,
                     onChanged: _isSaving

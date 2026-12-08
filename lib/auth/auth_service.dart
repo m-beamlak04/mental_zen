@@ -58,6 +58,8 @@ class AuthService {
       final notificationService = NotificationService();
 
       if (_auth.currentUser != null) {
+        await notificationService.unsubscribeFromWellnessUpdates();
+
         await notificationService.invalidateDeviceToken();
 
         await notificationService.unregisterDevice();
