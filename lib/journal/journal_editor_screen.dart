@@ -634,10 +634,21 @@ class _JournalEditorScreenState extends State<JournalEditorScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                if (!_isEditing && RemoteConfigService.reflectionAiEnabled) ...[
-                  const ReflectionPromptCard(),
-                  const SizedBox(height: 24),
-                ],
+                if (!_isEditing)
+                  ValueListenableBuilder<bool>(
+                    valueListenable:
+                        RemoteConfigService.reflectionAiEnabledNotifier,
+                    builder: (context, enabled, child) {
+                      if (!enabled) return const SizedBox.shrink();
+
+                      return const Column(
+                        children: [
+                          ReflectionPromptCard(),
+                          SizedBox(height: 24),
+                        ],
+                      );
+                    },
+                  ),
 
                 Text('Title', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),

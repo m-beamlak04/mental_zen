@@ -5,6 +5,9 @@ class RemoteConfigService {
   static final FirebaseRemoteConfig _remoteConfig =
       FirebaseRemoteConfig.instance;
 
+  static final ValueNotifier<bool> reflectionAiEnabledNotifier =
+      ValueNotifier<bool>(true);
+
   static Future<void> initialize() async {
     try {
       await _remoteConfig.setDefaults({'reflection_ai_enabled': true});
@@ -20,6 +23,22 @@ class RemoteConfigService {
     } catch (_) {
       debugPrint('Unable to fetch Remote Config settings.');
     }
+
+    reflectionAiEnabledNotifier.value = reflectionAiEnabled;
+
+    _remoteConfig.onConfigUpdated.listen(
+      (event) async {
+        try {
+          await _remoteConfig.activate();
+          reflectionAiEnabledNotifier.value = reflectionAiEnabled;
+        } catch (_) {
+          debugPrint('Unable to activate Remote Config update.');
+        }
+      },
+      onError: (Object error) {
+        debugPrint('Unable to receive Remote Config updates.');
+      },
+    );
   }
 
   static bool get reflectionAiEnabled =>
