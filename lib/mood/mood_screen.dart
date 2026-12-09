@@ -196,10 +196,15 @@ class _MoodScreenState extends State<MoodScreen> with WidgetsBindingObserver {
                       width: isSelected ? 2 : 1,
                     ),
                   ),
-                  child: Text(
-                    _moodEmojis[index],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 28),
+                  child: AnimatedScale(
+                    scale: isSelected ? 1.15 : 1.0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    child: Text(
+                      _moodEmojis[index],
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 28),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

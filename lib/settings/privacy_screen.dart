@@ -99,62 +99,117 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final errorColor = Theme.of(context).colorScheme.error;
-
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final errorColor = colors.error;
     return PopScope(
       canPop: !_isDeleting,
       child: Scaffold(
         appBar: AppBar(title: const Text('Privacy')),
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           children: [
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.shield_outlined),
-                title: Text('Your data is private'),
-                subtitle: Text(
-                  'Your journal entries and mood records '
-                  'are protected by account-based access controls.',
+            Card(
+              color: colors.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: colors.primary,
+                      child: Icon(
+                        Icons.verified_user_outlined,
+                        size: 32,
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Your data is private',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Your journal entries and mood records '
+                      'are protected by account-based access controls.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
               ),
             ),
             const SizedBox(height: 24),
-            Text(
-              'Manage Your Data',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('Manage Your Data', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            ListTile(
-              leading: Icon(Icons.menu_book_outlined, color: errorColor),
-              title: Text(
-                'Delete All Journal Data',
-                style: TextStyle(color: errorColor),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(Icons.menu_book_outlined, color: errorColor),
+                    title: Text(
+                      'Delete All Journal Data',
+                      style: TextStyle(color: errorColor),
+                    ),
+                    subtitle: const Text(
+                      'Delete journal entries, associated images, '
+                      'and local drafts.',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    enabled: !_isDeleting,
+                    onTap: () => _deleteData(isJournal: true),
+                  ),
+                  const Divider(indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: Icon(Icons.mood_outlined, color: errorColor),
+                    title: Text(
+                      'Delete All Mood Data',
+                      style: TextStyle(color: errorColor),
+                    ),
+                    subtitle: const Text('Delete your recorded mood history.'),
+                    trailing: const Icon(Icons.chevron_right),
+                    enabled: !_isDeleting,
+                    onTap: () => _deleteData(isJournal: false),
+                  ),
+                ],
               ),
-              subtitle: const Text(
-                'Delete journal entries, associated images, '
-                'and local drafts.',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              enabled: !_isDeleting,
-              onTap: () => _deleteData(isJournal: true),
             ),
-            const Divider(),
-            ListTile(
-              leading: Icon(Icons.mood_outlined, color: errorColor),
-              title: Text(
-                'Delete All Mood Data',
-                style: TextStyle(color: errorColor),
+            const SizedBox(height: 24),
+            Card(
+              color: colors.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: colors.onErrorContainer,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Important',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onErrorContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Deleting your data does not delete '
+                            'your account. These actions cannot be undone.',
+                            style: TextStyle(color: colors.onErrorContainer),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              subtitle: const Text('Delete your recorded mood history.'),
-              trailing: const Icon(Icons.chevron_right),
-              enabled: !_isDeleting,
-              onTap: () => _deleteData(isJournal: false),
-            ),
-            const Divider(),
-            const SizedBox(height: 16),
-            const Text(
-              'Deleting your data does not delete your account. '
-              'These actions cannot be undone.',
             ),
             if (_isDeleting) ...[
               const SizedBox(height: 24),

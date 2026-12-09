@@ -161,15 +161,25 @@ class _MoodTrendsScreenState extends State<MoodTrendsScreen> {
                           height: 110,
                           child: Align(
                             alignment: Alignment.bottomCenter,
-                            child: Container(
-                              width: 24,
-                              height: rating == null ? 4 : rating * 22.0,
-                              decoration: BoxDecoration(
-                                color: rating == null
-                                    ? Colors.grey.shade300
-                                    : Theme.of(context).colorScheme.primary,
-                                borderRadius: BorderRadius.circular(6),
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(
+                                begin: rating == null ? 4.0 : 0.0,
+                                end: rating == null ? 4.0 : rating * 22.0,
                               ),
+                              duration: const Duration(milliseconds: 600),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, height, child) {
+                                return Container(
+                                  width: 24,
+                                  height: height,
+                                  decoration: BoxDecoration(
+                                    color: rating == null
+                                        ? Colors.grey.shade300
+                                        : Theme.of(context).colorScheme.primary,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),

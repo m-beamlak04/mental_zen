@@ -164,10 +164,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     }).toList(),
                   )
                 else ...[
-                  Text(
-                    _moodEmojis[mood.rating - 1],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 48),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: Text(
+                      _moodEmojis[mood.rating - 1],
+                      key: ValueKey(mood.rating),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 48),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -237,14 +241,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Today's Reflection", style: theme.textTheme.titleLarge),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.menu_book_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        "Today's Reflection",
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   const Text("What is something you're grateful for today?"),
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () =>
                         _openScreen(context, const JournalScreen()),
-                    child: const Text('Write in Journal'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Write in Journal'),
+                        SizedBox(width: 8),
+                        Icon(Icons.arrow_forward_rounded, size: 18),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -259,14 +282,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Your Mood Trends', style: theme.textTheme.titleLarge),
+                  Row(
+                    children: [
+                      Icon(Icons.show_chart, color: theme.colorScheme.primary),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Your Mood Trends',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   const Text('View your recent mood patterns.'),
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () =>
                         _openScreen(context, const MoodTrendsScreen()),
-                    child: const Text('View Trends'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('View Trends'),
+                        SizedBox(width: 8),
+                        Icon(Icons.arrow_forward_rounded, size: 18),
+                      ],
+                    ),
                   ),
                 ],
               ),
