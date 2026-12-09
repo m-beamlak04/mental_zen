@@ -20,16 +20,20 @@ class WellnessService {
         .collection('savedResources');
   }
 
-  Stream<List<WellnessResource>> watchResources() {
-    return _firestore
-        .collection('wellnessResources')
-        .orderBy('title')
-        .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((document) {
-            return WellnessResource.fromFirestore(document.id, document.data());
-          }).toList();
-        });
+  Stream<List<WellnessResource>> watchResources({String? category}) {
+    Query<Map<String, dynamic>> query = _firestore.collection(
+      'wellnessResources',
+    );
+
+    if (category != null && category != 'All' && category != 'Saved') {
+      query = query.where('category', isEqualTo: category);
+    }
+
+    return query.orderBy('title').snapshots().map((snapshot) {
+      return snapshot.docs.map((document) {
+        return WellnessResource.fromFirestore(document.id, document.data());
+      }).toList();
+    });
   }
 
   Stream<Set<String>> watchSavedResources() {

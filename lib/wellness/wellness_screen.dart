@@ -20,6 +20,7 @@ class _WellnessScreenState extends State<WellnessScreen> {
 
   late Stream<List<WellnessResource>> _resourceStream;
   late Stream<Set<String>> _savedResourceStream;
+  Stream<List<WellnessResource>>? _filteredResourceStream;
 
   String _selectedCategory = 'All';
 
@@ -36,6 +37,11 @@ class _WellnessScreenState extends State<WellnessScreen> {
     setState(() {
       _resourceStream = _wellnessService.watchResources();
       _savedResourceStream = _wellnessService.watchSavedResources();
+
+      _filteredResourceStream =
+          _selectedCategory == 'All' || _selectedCategory == 'Saved'
+          ? null
+          : _wellnessService.watchResources(category: _selectedCategory);
     });
   }
 
@@ -132,8 +138,14 @@ class _WellnessScreenState extends State<WellnessScreen> {
           label: Text(category),
           selected: _selectedCategory == category,
           onSelected: (_) {
+            if (_selectedCategory == category) return;
+
             setState(() {
               _selectedCategory = category;
+
+              _filteredResourceStream = category == 'All' || category == 'Saved'
+                  ? null
+                  : _wellnessService.watchResources(category: category);
             });
           },
         );
@@ -269,6 +281,30 @@ class _WellnessScreenState extends State<WellnessScreen> {
     );
   }
 
+  Widget _buildResourceList(
+    List<WellnessResource> resources,
+    Set<String> savedIds,
+  ) {
+    if (resources.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+          child: Text(
+            _selectedCategory == 'Saved'
+                ? 'No saved resources yet.'
+                : 'No resources available.',
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: resources.map((resource) {
+        return _buildResourceCard(resource, savedIds.contains(resource.id));
+      }).toList(),
+    );
+  }
+
   Widget _buildResources() {
     return StreamBuilder<List<WellnessResource>>(
       stream: _resourceStream,
@@ -298,40 +334,39 @@ class _WellnessScreenState extends State<WellnessScreen> {
 
             final savedIds = savedSnapshot.data!;
 
-            final filteredResources = resources.where((resource) {
-              if (_selectedCategory == 'All') {
-                return true;
-              }
-
-              if (_selectedCategory == 'Saved') {
-                return savedIds.contains(resource.id);
-              }
-
-              return resource.category == _selectedCategory;
-            }).toList();
-
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildFilters(resources),
                 const SizedBox(height: 16),
-                if (filteredResources.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Center(
-                      child: Text(
-                        _selectedCategory == 'Saved'
-                            ? 'No saved resources yet.'
-                            : 'No resources available.',
-                      ),
-                    ),
+                if (_filteredResourceStream != null)
+                  StreamBuilder<List<WellnessResource>>(
+                    stream: _filteredResourceStream,
+                    builder: (context, filteredSnapshot) {
+                      if (filteredSnapshot.hasError) {
+                        return _buildError();
+                      }
+
+                      if (!filteredSnapshot.hasData ||
+                          filteredSnapshot.connectionState ==
+                              ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      return _buildResourceList(
+                        filteredSnapshot.data!,
+                        savedIds,
+                      );
+                    },
                   )
                 else
-                  ...filteredResources.map(
-                    (resource) => _buildResourceCard(
-                      resource,
-                      savedIds.contains(resource.id),
-                    ),
+                  _buildResourceList(
+                    _selectedCategory == 'Saved'
+                        ? resources.where((resource) {
+                            return savedIds.contains(resource.id);
+                          }).toList()
+                        : resources,
+                    savedIds,
                   ),
               ],
             );
