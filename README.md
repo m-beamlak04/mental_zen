@@ -58,6 +58,14 @@ An internet connection is required to access Firebase services.
 
 To build the APK from source, run `flutter build apk --release`.
 
+## APK Download
+
+The tested Android APK is available through GitHub Releases.
+
+[Download Mental Zen v1.0.0](https://github.com/m-beamlak04/mental_zen/releases/download/v1.0.0/app-release.apk)
+
+Download the APK and install it on an Android device or emulator. Users can create an account through the registration screen.
+
 ## Data Storage and Security
 
 Mental Zen uses Cloud Firestore to store user profiles, mood records, journal entries, wellness resources, bookmarks, 
@@ -132,9 +140,15 @@ errors or warnings, with three informational notices related to deprecated Fireb
 
 Additional documentation for Mental Zen includes:
 
-- **PROJECT_REPORT.pdf:** Covers the development process, application architecture, security, challenges, testing, 
-- and project reflection.
-- **AI_Usage_Log.md:** Documents how AI tools were used during the project.
+- [Project Report](documentation/Project_Report.pdf): Covers the development process, application architecture, security, 
+challenges, testing, and project reflection.
+- [Final Presentation](documentation/Mental_Zen_The_Solo_Collective_Presentation.pptx): Includes the project overview, 
+implementation, selected questions, and testing results.
+- [Selected Questions](documentation/The_Solo_Collective_Project2_SelectedQuestions.pdf): Contains the four curated 
+questions addressed during the presentation.
+- [Reflection AI Evaluation](documentation/reflection_ai_evaluation.md): Documents the evaluation scenarios and results.
+- [Supporting Screenshots](documentation/screenshots/): Includes evidence of Firebase integrations and application testing.
+- [AI Usage Log](AI_Usage_Log.md): Documents how AI tools were used during the project.
 
 ClickUp was used to organize development tasks, while GitHub was used for version control and tracking implementation 
 progress.
